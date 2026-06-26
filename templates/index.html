@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RupeeVision — Indian Currency Detector</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  /* ─── TOKENS ─────────────────────────────────── */
+  :root {
+    --bg:        #0A0A0F;
+    --surface:   #13131A;
+    --card:      #1C1C26;
+    --border:    #2A2A38;
+    --accent:    #7C6EF5;
+    --accent2:   #F5A623;
+    --text:      #F0EFF8;
+    --muted:     #6B6A80;
+    --success:   #00E5A0;
+    --danger:    #FF4F6B;
+    --radius:    16px;
+    --radius-sm: 10px;
+    --shadow:    0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  /* ─── RESET ──────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ─── NOISE OVERLAY ──────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── LAYOUT ─────────────────────────────────── */
+  .wrapper {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ─── HEADER ─────────────────────────────────── */
+  header {
+    padding: 32px 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+  }
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+  }
+  .logo-text span { color: var(--accent); }
+  .badge {
+    background: rgba(124,110,245,0.15);
+    border: 1px solid rgba(124,110,245,0.3);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 100px;
+  }
+
+  /* ─── HERO ───────────────────────────────────── */
+  .hero {
+    text-align: center;
+    padding: 56px 0 48px;
+  }
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(124,110,245,0.1);
+    border: 1px solid rgba(124,110,245,0.25);
+    border-radius: 100px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent);
+    margin-bottom: 20px;
+    letter-spacing: 0.5px;
+  }
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(36px, 6vw, 64px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 16px;
+  }
+  .hero h1 .highlight {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero p {
+    color: var(--muted);
+    font-size: 17px;
+    max-width: 480px;
+    margin: 0 auto;
+    font-weight: 300;
+  }
+
+  /* ─── TABS ───────────────────────────────────── */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px;
+    max-width: 400px;
+    margin: 0 auto 40px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 10px 20px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(124,110,245,0.4);
+  }
+  .tab-btn:not(.active):hover { color: var(--text); background: var(--card); }
+
+  /* ─── PANELS ─────────────────────────────────── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ─── MAIN GRID ──────────────────────────────── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 800px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ─── CARD ───────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card-header h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .card-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .card-dot.green { background: var(--success); box-shadow: 0 0 8px var(--success); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ─── UPLOAD ZONE ────────────────────────────── */
+  .upload-zone {
+    padding: 40px 20px;
+    text-align: center;
+    border: 2px dashed var(--border);
+    margin: 20px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(124,110,245,0.05);
+  }
+  .upload-zone input[type=file] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+  .upload-icon { font-size: 40px; margin-bottom: 12px; }
+  .upload-zone h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    margin-bottom: 6px;
+  }
+  .upload-zone p { color: var(--muted); font-size: 13px; }
+  .upload-zone .or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .upload-zone .or::before,
+  .upload-zone .or::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── PREVIEW IMAGE ──────────────────────────── */
+  .preview-wrap {
+    margin: 0 20px 20px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    display: none;
+    position: relative;
+  }
+  .preview-wrap img {
+    width: 100%;
+    max-height: 280px;
+    object-fit: contain;
+    background: var(--surface);
+    display: block;
+  }
+  .preview-wrap .remove-btn {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: rgba(0,0,0,0.7);
+    border: none;
+    color: #fff;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    display: grid;
+    place-items: center;
+  }
+
+  /* ─── CAMERA ─────────────────────────────────── */
+  .camera-wrap {
+    margin: 20px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    position: relative;
+    background: #000;
+  }
+  #camera-feed {
+    width: 100%;
+    max-height: 320px;
+    object-fit: cover;
+    display: block;
+  }
+  .camera-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .scan-box {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 60%; height: 55%;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+  }
+  .scan-box::before, .scan-box::after {
+    content: '';
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: var(--accent2);
+    border-style: solid;
+  }
+  .scan-box::before { top: -2px; left: -2px; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+  .scan-box::after  { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+  .scan-label {
+    position: absolute;
+    bottom: 12px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.6);
+    color: var(--accent);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 4px 12px;
+    border-radius: 100px;
+    white-space: nowrap;
+  }
+  .scan-line {
+    position: absolute;
+    left: 20%; right: 20%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scan 2s linear infinite;
+  }
+  @keyframes scan {
+    0%   { top: 25%; }
+    100% { top: 75%; }
+  }
+
+  .camera-controls {
+    display: flex;
+    gap: 10px;
+    padding: 0 20px 20px;
+  }
+
+  /* ─── BUTTONS ────────────────────────────────── */
+  .btn {
+    padding: 11px 22px;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(124,110,245,0.35);
+    flex: 1;
+  }
+  .btn-primary:hover { background: #6B5EE4; transform: translateY(-1px); }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    flex: 1;
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger {
+    background: rgba(255,79,107,0.1);
+    color: var(--danger);
+    border: 1px solid rgba(255,79,107,0.3);
+  }
+  .btn-danger:hover { background: rgba(255,79,107,0.2); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+  .predict-btn-wrap { padding: 0 20px 20px; }
+
+  /* ─── RESULT CARD ────────────────────────────── */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+    text-align: center;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s;
+  }
+  .result-card.has-result {
+    border-color: var(--accent);
+    background: rgba(124,110,245,0.05);
+  }
+  .result-placeholder { color: var(--muted); }
+  .result-placeholder .big-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.4; }
+  .result-placeholder p { font-size: 13px; }
+
+  .result-denomination {
+    font-family: 'Syne', sans-serif;
+    font-size: 72px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+    transition: color 0.3s;
+  }
+  .result-desc {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 20px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  /* ─── CONFIDENCE BAR ─────────────────────────── */
+  .conf-bar-wrap { width: 100%; }
+  .conf-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .conf-track {
+    width: 100%;
+    height: 8px;
+    background: var(--border);
+    border-radius: 100px;
+    overflow: hidden;
+  }
+  .conf-fill {
+    height: 100%;
+    border-radius: 100px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 0%;
+  }
+
+  /* ─── VOICE BTN ──────────────────────────────── */
+  .voice-btn {
+    margin-top: 16px;
+    background: rgba(245,166,35,0.1);
+    border: 1px solid rgba(245,166,35,0.3);
+    color: var(--accent2);
+    padding: 9px 20px;
+    border-radius: 100px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all 0.2s;
+    font-family: 'Inter', sans-serif;
+  }
+  .voice-btn:hover { background: rgba(245,166,35,0.2); }
+  .voice-btn.speaking { animation: voice-pulse 1s infinite; }
+  @keyframes voice-pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(245,166,35,0.4); }
+    50%      { box-shadow: 0 0 0 8px rgba(245,166,35,0); }
+  }
+
+  /* ─── HISTORY ────────────────────────────────── */
+  .history-section { margin-top: 24px; }
+  .history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .history-header h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+  .history-list::-webkit-scrollbar { width: 4px; }
+  .history-list::-webkit-scrollbar-track { background: transparent; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .history-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: slide-in 0.25s ease;
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .history-chip {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    min-width: 60px;
+  }
+  .history-meta { flex: 1; }
+  .history-meta .method {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .history-meta .conf-small { font-size: 13px; color: var(--text); font-weight: 500; }
+  .history-time { font-size: 11px; color: var(--muted); }
+
+  .empty-history {
+    text-align: center;
+    padding: 32px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .empty-history .icon { font-size: 32px; margin-bottom: 8px; opacity: 0.3; }
+
+  /* ─── LOADING ────────────────────────────────── */
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-wrap {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .loading-wrap p { color: var(--muted); font-size: 13px; }
+
+  /* ─── TOAST ──────────────────────────────────── */
+  .toast {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 20px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 1000;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ─── FOOTER ─────────────────────────────────── */
+  footer {
+    text-align: center;
+    padding: 32px 0;
+    color: var(--muted);
+    font-size: 12px;
+    border-top: 1px solid var(--border);
+    margin-top: 48px;
+  }
+
+  /* ─── LIVE INTERVAL CONTROLS ─────────────────── */
+  .live-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 0 20px 12px;
+  }
+  .toggle-switch {
+    width: 36px; height: 20px;
+    background: var(--border);
+    border-radius: 100px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle-switch.on { background: var(--accent); }
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    width: 14px; height: 14px;
+    background: #fff;
+    border-radius: 50%;
+    top: 3px; left: 3px;
+    transition: left 0.2s;
+  }
+  .toggle-switch.on::after { left: 19px; }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">₹</div>
+      <div class="logo-text">Rupee<span>Vision</span></div>
+    </div>
+    <div class="badge">AI Powered</div>
+  </header>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-eyebrow">🇮🇳 Indian Currency Recognition</div>
+    <h1>Identify <span class="highlight">Currency Notes</span><br>Instantly</h1>
+    <p>Upload a photo or use your live camera to detect Indian currency denominations using AI.</p>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('upload')">
+      📁 Upload Image
+    </button>
+    <button class="tab-btn" onclick="switchTab('camera')">
+      📷 Live Camera
+    </button>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- LEFT: INPUT PANEL -->
+    <div>
+
+      <!-- UPLOAD PANEL -->
+      <div id="panel-upload" class="panel active">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-dot"></div>
+            <h3>Upload Currency Image</h3>
+          </div>
+
+          <!-- Upload Zone -->
+          <div class="upload-zone" id="upload-zone"
+               ondragover="event.preventDefault(); this.classList.add('drag-over')"
+               ondragleave="this.classList.remove('drag-over')"
+               ondrop="handleDrop(event)">
+            <input type="file" accept="image/*" onchange="handleFileSelect(event)" id="file-input"/>
+            <div class="upload-icon">🖼️</div>
+            <h4>Drop currency image here</h4>
+            <p>Supports JPG, PNG, WEBP</p>
+            <div class="or"><span>or browse file</span></div>
+            <p style="color:var(--accent); font-weight:500; font-size:13px">Click to select image</p>
+          </div>
+
+          <!-- Preview -->
+          <div class="preview-wrap" id="preview-wrap">
+            <img id="preview-img" src="" alt="Preview"/>
+            <button class="remove-btn" onclick="clearUpload()">✕</button>
+          </div>
+
+          <div class="predict-btn-wrap">
+            <button class="btn btn-primary" id="predict-upload-btn"
+                    onclick="predictUpload()" disabled>
+              🔍 Detect Denomination
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CAMERA PANEL -->
+      <div id="panel-camera" class="panel">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-dot green" id="cam-dot" style="background:var(--muted); box-shadow:none"></div>
+            <h3>Live Camera Detection</h3>
+          </div>
+
+          <div class="camera-wrap">
+            <video id="camera-feed" autoplay playsinline></video>
+            <canvas id="camera-canvas" style="display:none"></canvas>
+            <div class="camera-overlay">
+              <div class="scan-box">
+                <div class="scan-line" id="scan-line" style="display:none"></div>
+              </div>
+              <div class="scan-label" id="scan-label">Start camera to begin</div>
+            </div>
+          </div>
+
+          <div class="live-toggle">
+            <div class="toggle-switch" id="auto-toggle" onclick="toggleAuto()"></div>
+            <span>Auto-detect every 2 seconds</span>
+          </div>
+
+          <div class="camera-controls">
+            <button class="btn btn-primary" id="start-cam-btn" onclick="startCamera()">▶ Start Camera</button>
+            <button class="btn btn-secondary" id="capture-btn" onclick="captureFrame()" disabled>📸 Capture & Detect</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: RESULT + HISTORY -->
+    <div>
+
+      <!-- RESULT CARD -->
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-header">
+          <div class="card-dot"></div>
+          <h3>Detection Result</h3>
+        </div>
+        <div style="padding:20px">
+
+          <!-- Placeholder -->
+          <div class="result-card" id="result-card">
+            <div class="result-placeholder" id="result-placeholder">
+              <div class="big-icon">₹</div>
+              <p>Result will appear here<br>after detection</p>
+            </div>
+            <div class="loading-wrap" id="loading-wrap">
+              <div class="spinner"></div>
+              <p>Analyzing currency...</p>
+            </div>
+            <div id="result-content" style="display:none; width:100%">
+              <div class="result-denomination" id="result-denom">₹500</div>
+              <div class="result-desc" id="result-desc">Five Hundred Rupees</div>
+              <div class="conf-bar-wrap">
+                <div class="conf-label">
+                  <span>Confidence</span>
+                  <span id="conf-pct">0%</span>
+                </div>
+                <div class="conf-track">
+                  <div class="conf-fill" id="conf-fill"></div>
+                </div>
+              </div>
+              <button class="voice-btn" id="voice-btn" onclick="speakResult()">
+                🔊 Read Aloud
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="history-section">
+        <div class="history-header">
+          <h3>Detection History</h3>
+          <button class="btn btn-danger" onclick="clearHistory()" style="padding:7px 14px; font-size:12px">
+            🗑 Clear All
+          </button>
+        </div>
+        <div id="history-list" class="history-list">
+          <div class="empty-history">
+            <div class="icon">📋</div>
+            No detections yet
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>
+    RupeeVision — Indian Currency Detector &nbsp;·&nbsp; Powered by CNN + OpenCV
+  </footer>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────
+let currentFile   = null;
+let cameraStream  = null;
+let autoDetect    = false;
+let autoInterval  = null;
+let lastResult    = null;
+let history       = [];
+
+// ─── TABS ─────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${tab}')"]`).classList.add('active');
+  document.getElementById(`panel-${tab}`).classList.add('active');
+  if (tab !== 'camera') stopCamera();
+}
+
+// ─── FILE UPLOAD ──────────────────────────────────────
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) loadFile(file);
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+}
+
+function loadFile(file) {
+  currentFile = file;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('preview-img').src = ev.target.result;
+    document.getElementById('preview-wrap').style.display = 'block';
+    document.getElementById('upload-zone').style.display = 'none';
+    document.getElementById('predict-upload-btn').disabled = false;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearUpload() {
+  currentFile = null;
+  document.getElementById('preview-wrap').style.display = 'none';
+  document.getElementById('upload-zone').style.display = 'block';
+  document.getElementById('predict-upload-btn').disabled = true;
+  document.getElementById('file-input').value = '';
+  resetResult();
+}
+
+async function predictUpload() {
+  if (!currentFile) return;
+  showLoading();
+  const formData = new FormData();
+  formData.append('image', currentFile);
+  try {
+    const res  = await fetch('/predict_upload', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.success) showResult(data, 'Upload');
+    else showToast('❌ ' + data.error);
+  } catch(e) {
+    showToast('❌ Server error — is Flask running?');
+  } finally {
+    hideLoading();
+  }
+}
+
+// ─── CAMERA ───────────────────────────────────────────
+async function startCamera() {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    document.getElementById('camera-feed').srcObject = cameraStream;
+    document.getElementById('start-cam-btn').textContent  = '⏹ Stop Camera';
+    document.getElementById('start-cam-btn').onclick       = stopCamera;
+    document.getElementById('capture-btn').disabled        = false;
+    document.getElementById('cam-dot').classList.add('green');
+    document.getElementById('cam-dot').style.cssText       = '';
+    document.getElementById('scan-label').textContent      = 'Place note in the box';
+    document.getElementById('scan-line').style.display     = 'block';
+    showToast('📷 Camera started');
+  } catch(e) {
+    showToast('❌ Camera access denied');
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+  document.getElementById('camera-feed').srcObject         = null;
+  document.getElementById('start-cam-btn').textContent     = '▶ Start Camera';
+  document.getElementById('start-cam-btn').onclick         = startCamera;
+  document.getElementById('capture-btn').disabled          = true;
+  document.getElementById('cam-dot').style.background      = 'var(--muted)';
+  document.getElementById('cam-dot').style.boxShadow       = 'none';
+  document.getElementById('scan-label').textContent        = 'Start camera to begin';
+  document.getElementById('scan-line').style.display       = 'none';
+  if (autoDetect) toggleAuto();
+}
+
+function captureFrame() {
+  const video  = document.getElementById('camera-feed');
+  const canvas = document.getElementById('camera-canvas');
+  canvas.width  = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+  sendFrameForPrediction(dataUrl);
+}
+
+async function sendFrameForPrediction(dataUrl) {
+  showLoading();
+  try {
+    const res  = await fetch('/predict_frame', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: dataUrl })
+    });
+    const data = await res.json();
+    if (data.success) showResult(data, 'Camera');
+    else showToast('❌ ' + data.error);
+  } catch(e) {
+    showToast('❌ Server error');
+  } finally {
+    hideLoading();
+  }
+}
+
+function toggleAuto() {
+  autoDetect = !autoDetect;
+  const toggle = document.getElementById('auto-toggle');
+  toggle.classList.toggle('on', autoDetect);
+  if (autoDetect && cameraStream) {
+    autoInterval = setInterval(captureFrame, 2000);
+    showToast('🔄 Auto-detect ON');
+  } else {
+    clearInterval(autoInterval);
+    if (autoDetect) showToast('⚠️ Start camera first');
+    autoDetect = false;
+    toggle.classList.remove('on');
+  }
+}
+
+// ─── RESULT ───────────────────────────────────────────
+function showResult(data, method) {
+  lastResult = data;
+  const card = document.getElementById('result-card');
+  card.classList.add('has-result');
+  card.style.borderColor = data.color;
+
+  document.getElementById('result-placeholder').style.display = 'none';
+  document.getElementById('result-content').style.display     = 'flex';
+  document.getElementById('result-content').style.flexDirection = 'column';
+  document.getElementById('result-content').style.alignItems    = 'center';
+
+  document.getElementById('result-denom').textContent = data.symbol;
+  document.getElementById('result-denom').style.color = data.color;
+  document.getElementById('result-desc').textContent  = data.desc;
+
+  document.getElementById('conf-pct').textContent = data.confidence + '%';
+  document.getElementById('conf-fill').style.width = data.confidence + '%';
+
+  addHistory(data, method);
+  speakResult();
+}
+
+function resetResult() {
+  document.getElementById('result-card').classList.remove('has-result');
+  document.getElementById('result-placeholder').style.display = 'flex';
+  document.getElementById('result-content').style.display     = 'none';
+  document.getElementById('conf-fill').style.width            = '0%';
+}
+
+// ─── VOICE ────────────────────────────────────────────
+function speakResult() {
+  if (!lastResult) return;
+  window.speechSynthesis.cancel();
+  const text = `Detected ${lastResult.desc}. Confidence ${Math.round(lastResult.confidence)} percent.`;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.rate = 0.95;
+  utterance.pitch = 1;
+  const btn = document.getElementById('voice-btn');
+  btn.classList.add('speaking');
+  btn.textContent = '🔊 Speaking...';
+  utterance.onend = () => {
+    btn.classList.remove('speaking');
+    btn.textContent = '🔊 Read Aloud';
+  };
+  window.speechSynthesis.speak(utterance);
+}
+
+// ─── HISTORY ──────────────────────────────────────────
+function addHistory(data, method) {
+  const now = new Date();
+  const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  history.unshift({ ...data, method, time });
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (history.length === 0) {
+    list.innerHTML = '<div class="empty-history"><div class="icon">📋</div>No detections yet</div>';
+    return;
+  }
+  list.innerHTML = history.map(h => `
+    <div class="history-item">
+      <div class="history-chip" style="color:${h.color}">${h.symbol}</div>
+      <div class="history-meta">
+        <div class="conf-small">${h.confidence}% confidence</div>
+        <div class="method">${h.method}</div>
+      </div>
+      <div class="history-time">${h.time}</div>
+    </div>
+  `).join('');
+}
+
+function clearHistory() {
+  history = [];
+  renderHistory();
+  resetResult();
+  showToast('🗑 History cleared');
+}
+
+// ─── LOADING ──────────────────────────────────────────
+function showLoading() {
+  document.getElementById('result-placeholder').style.display = 'none';
+  document.getElementById('result-content').style.display     = 'none';
+  document.getElementById('loading-wrap').style.display       = 'flex';
+}
+function hideLoading() {
+  document.getElementById('loading-wrap').style.display = 'none';
+}
+
+// ─── TOAST ────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+</script>
+</body>
+</html>

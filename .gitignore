@@ -1,0 +1,21 @@
+# Virtual environment
+venv/
+
+# Model files (too large for GitHub)
+currency_model.h5
+label_encoder.pkl
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Dataset (too large)
+dataset/
+
+# Screenshots
+screenshot_*.jpg
+
+# OS files
+.DS_Store
+Thumbs.db
